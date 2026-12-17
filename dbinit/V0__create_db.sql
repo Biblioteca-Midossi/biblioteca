@@ -1,17 +1,17 @@
--- 0000_create_db.sql — Final schema for a fresh database.
--- All subsequent migration scripts (0001-0005) are idempotent
+-- V0: Final schema for a fresh database.
+-- All subsequent migration scripts are idempotent
 -- and safe to run on top of this.
-
-BEGIN;
 
 -- ══════════════════ ENUMS ══════════════════
 
--- istituto_enum: created via DO block because CREATE TYPE IF NOT EXISTS
--- is not supported in PostgreSQL.
+-- istituto_enum: users; book_istituto_enum: collocazioni (books can't be external).
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'istituto_enum') THEN
         CREATE TYPE istituto_enum AS ENUM ('EXT', 'ITT', 'LAC', 'LAV');
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'book_istituto_enum') THEN
+        CREATE TYPE book_istituto_enum AS ENUM ('ITT', 'LAC', 'LAV');
     END IF;
 END $$;
 CREATE TABLE IF NOT EXISTS autori (
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS autori (
 
 CREATE TABLE IF NOT EXISTS collocazioni (
     id_collocazione SERIAL PRIMARY KEY,
-    istituto istituto_enum,
+    istituto book_istituto_enum,
     scaffale VARCHAR(3)
 );
 
@@ -173,5 +173,3 @@ FROM roles r, permissions p
 WHERE r.name = 'utente'
   AND p.name IN ('view_books')
 ON CONFLICT DO NOTHING;
-
-COMMIT;

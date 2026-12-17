@@ -32,4 +32,11 @@ psql_config: dict[str, str | None] = {
     "options": psql_options,
 }
 
-log.info(psql_config)
+log.debug(
+    "PostgreSQL config: dbname=%s user=%s host=%s port=%s schema=%s",
+    psql_database,
+    psql_user,
+    psql_host,
+    psql_port,
+    os.getenv("POSTGRES_SCHEMA"),
+)

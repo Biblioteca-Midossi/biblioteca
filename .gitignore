@@ -16,6 +16,7 @@ docker-compose.yml
 
 ### Build files
 dist/
+migrator/target/
 
 ### User content (runtime uploads; never commit)
 uploads/
