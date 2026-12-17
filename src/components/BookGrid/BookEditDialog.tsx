@@ -1,5 +1,6 @@
+import { BookIstituto } from '@local/api'
 import type { BookListItem } from '@local/types/book'
-import { Box, Button, Group, Image, SimpleGrid, TextInput } from '@mantine/core'
+import { Box, Button, Group, Image, Select, SimpleGrid, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import type { ChangeEvent } from 'react'
 import { useEffect } from 'react'
@@ -86,7 +87,12 @@ export function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormCon
         <TextInput label="Genere (separato da virgole)" {...form.getInputProps('genere')} />
         <TextInput label="Quantità" type="number" {...form.getInputProps('quantita')} />
         <TextInput label="Casa Editrice" {...form.getInputProps('casaEditrice')} />
-        <TextInput label="Istituto" {...form.getInputProps('istituto')} />
+        <Select
+          clearable
+          data={Object.values(BookIstituto)}
+          label="Istituto"
+          {...form.getInputProps('istituto')}
+        />
         <TextInput label="Scaffale" {...form.getInputProps('scaffale')} />
       </SimpleGrid>
       <Box mt="md">

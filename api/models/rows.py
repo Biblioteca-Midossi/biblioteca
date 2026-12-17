@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from api.models.enums import Istituto
+from api.models.enums import BookIstituto, Istituto
 
 
 class BookListRow(BaseModel):
@@ -17,7 +17,7 @@ class BookListRow(BaseModel):
     quantita: int
     casa_editrice: str | None = None
     descrizione: str | None = None
-    istituto: Istituto | None = None
+    istituto: BookIstituto | None = None
     scaffale: str | None = None
     generi: list[str] = []
     autori: list[str] = []
@@ -51,7 +51,7 @@ class BookDetailRow(BaseModel):
     casa_editrice: str | None = None
     thumbnail_path: str | None = None
     descrizione: str | None = None
-    istituto: Istituto | None = None
+    istituto: BookIstituto | None = None
     scaffale: str | None = None
     generi: list[str] = []
     autori: list[str] = []
@@ -203,7 +203,7 @@ class CollocazioneRow(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    istituto: str | None = None
+    istituto: BookIstituto | None = None
     scaffale: str | None = None
 
 

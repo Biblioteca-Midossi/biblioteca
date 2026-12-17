@@ -1,3 +1,4 @@
+import { BookIstituto } from '@local/api'
 import { useAddBook } from '@local/hooks/books'
 import { Button, Group, Select, Stack, Tabs, Textarea, TextInput, Tooltip } from '@mantine/core'
 import { useForm } from '@mantine/form'
@@ -69,7 +70,7 @@ export function BookAddFormContent({ onClose }: BookAddFormContentProps) {
         quantita: Number(values.quantita),
         casaEditrice: values.casaEditrice,
         descrizione: values.descrizione,
-        istituto: values.istituto,
+        istituto: values.istituto as BookIstituto,
         scaffale: values.scaffale,
         nomeAutore: values.nomeAutore ? [values.nomeAutore] : [],
         cognomeAutore: values.cognomeAutore ? [values.cognomeAutore] : [],
@@ -80,7 +81,7 @@ export function BookAddFormContent({ onClose }: BookAddFormContentProps) {
     onClose()
   }
 
-  const istituti = ['ITT', 'LAC', 'LAV']
+  const istituti = Object.values(BookIstituto)
 
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
@@ -96,7 +97,7 @@ export function BookAddFormContent({ onClose }: BookAddFormContentProps) {
             <Select
               required
               data={istituti}
-              label="Istituto per Nome o ID (es. ITT, 1)"
+              label="Istituto"
               className="transition-none"
               classNames={{
                 dropdown:

@@ -13,7 +13,7 @@ from biblioteca_api.models.message_response import MessageResponse
 from biblioteca_api.models.recent_books_list_response import RecentBooksListResponse
 from fastapi import HTTPException, UploadFile
 from psycopg import sql
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from api.impl._security import get_payload, require_permission
 from api.lib.database import PSQLDatabase
@@ -129,6 +129,8 @@ class BooksImpl(BaseBooksApi):
             return cast(MessageResponse, await insert_book_into_database(book_payload, thumbnail))
         except HTTPException:
             raise
+        except ValidationError as e:
+            raise HTTPException(status_code=400, detail=f"Payload non valido: {e}") from e
         except Exception as e:
             log.error(f"Errore imprevisto durante la creazione del libro: {e}")
             raise HTTPException(status_code=500, detail="Errore interno del server") from e
@@ -303,8 +305,13 @@ class BooksImpl(BaseBooksApi):
                         if data.scaffale is not None
                         else (current.scaffale if current else None)
                     )
+                    if istituto is None:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="Istituto obbligatorio per la collocazione",
+                        )
                     id_collocazione = await insert_collocazione(
-                        CollocazioneData(istituto=istituto or "", scaffale=scaffale or "")
+                        CollocazioneData(istituto=istituto, scaffale=scaffale or "")
                     )
                     await cursor.execute(
                         "UPDATE libri SET id_collocazione = %s WHERE id_libro = %s",
@@ -328,11 +335,13 @@ class BooksImpl(BaseBooksApi):
                 log.info(f"Libro {book_id} aggiornato con successo")
                 return MessageResponse(message="Libro aggiornato con successo")
 
+        except HTTPException:
+            raise
+        except ValidationError as e:
+            raise HTTPException(status_code=400, detail=f"Payload non valido: {e}") from e
         except psycopg.Error as e:
             log.error(f"Errore database durante l'aggiornamento del libro: {e}")
             raise HTTPException(status_code=400, detail=f"Errore database: {e}") from e
-        except HTTPException:
-            raise
         except Exception as e:
             log.error(f"Errore imprevisto durante l'aggiornamento del libro: {e}")
             raise HTTPException(status_code=500, detail="Errore interno del server") from e

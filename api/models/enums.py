@@ -6,3 +6,9 @@ class Istituto(StrEnum):
     ITT = "ITT"
     LAC = "LAC"
     LAV = "LAV"
+
+
+class BookIstituto(StrEnum):
+    ITT = "ITT"
+    LAC = "LAC"
+    LAV = "LAV"

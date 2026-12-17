@@ -1,3 +1,4 @@
+import type { BookIstituto } from '@local/api'
 import { BookCard } from '@local/components/BookGrid/BookCard'
 import type { EditBookFormValues } from '@local/components/BookGrid/BookEditDialog'
 import { BookGrid } from '@local/components/BookGrid/BookGrid'
@@ -55,7 +56,7 @@ export function BookGridDashboard() {
         quantita: Number(values.quantita),
         casaEditrice: values.casaEditrice,
         descrizione: values.descrizione,
-        istituto: values.istituto || undefined,
+        istituto: (values.istituto || undefined) as BookIstituto | undefined,
         scaffale: values.scaffale || undefined,
       }
       if (!selectedBook?.id) return

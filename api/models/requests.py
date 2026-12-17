@@ -1,12 +1,12 @@
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
-from api.models.enums import Istituto
+from api.models.enums import BookIstituto, Istituto
 
 
 class CollocazioneData(BaseModel):
     scaffale: str
-    istituto: str
+    istituto: BookIstituto
 
 
 class AutoreData(BaseModel):
@@ -31,7 +31,7 @@ class CreateBookPayload(BaseModel):
     quantita: int
     casa_editrice: str
     descrizione: str
-    istituto: str
+    istituto: BookIstituto
     scaffale: str
     nome_autore: list[str]
     cognome_autore: list[str]
@@ -48,7 +48,7 @@ class UpdateBookPayload(BaseModel):
     descrizione: str | None = None
     nome_autore: list[str] | None = None
     cognome_autore: list[str] | None = None
-    istituto: str | None = None
+    istituto: BookIstituto | None = None
     scaffale: str | None = None
 
 

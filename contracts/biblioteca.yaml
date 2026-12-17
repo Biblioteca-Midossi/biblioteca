@@ -426,6 +426,13 @@ components:
       required:
       - book
       title: BookDetailResponse
+    BookIstituto:
+      type: string
+      enum:
+      - ITT
+      - LAC
+      - LAV
+      title: BookIstituto
     BookResponse:
       properties:
         id:
@@ -470,7 +477,7 @@ components:
           title: Descrizione
         istituto:
           anyOf:
-          - $ref: '#/components/schemas/Istituto'
+          - $ref: '#/components/schemas/BookIstituto'
           - type: 'null'
         scaffale:
           anyOf:
@@ -854,7 +861,7 @@ components:
         descrizione:
           type: string
         istituto:
-          type: string
+          $ref: '#/components/schemas/BookIstituto'
         scaffale:
           type: string
         nomeAutore:
@@ -905,7 +912,7 @@ components:
           items:
             type: string
         istituto:
-          type: string
+          $ref: '#/components/schemas/BookIstituto'
         scaffale:
           type: string
     UpdateUserData:
