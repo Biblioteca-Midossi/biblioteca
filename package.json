@@ -20,7 +20,9 @@
     "typecheck": "bun run typecheck:client && bun run typecheck:server",
     "typecheck:client": "bunx --bun tsc --noEmit",
     "typecheck:server": "uv run pyrefly check",
-    "typesync": "bunx --package @openapitools/openapi-generator-cli openapi-generator-cli generate -i contracts/biblioteca.yaml -g typescript-axios -o src/api"
+    "typesync": "bun run typesync:client && bun run typesync:server",
+    "typesync:client": "bunx --package @openapitools/openapi-generator-cli openapi-generator-cli generate -i contracts/biblioteca.yaml -g typescript-axios -o src/api",
+    "typesync:server": "bash scripts/typesync-server.sh"
   },
   "dependencies": {
     "@biomejs/biome": "^2.6.11",
