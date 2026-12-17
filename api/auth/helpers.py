@@ -2,11 +2,12 @@ import hashlib
 import secrets
 
 from authx import TokenPayload
+from biblioteca_api.models.register_request import RegisterRequest
 from fastapi import Depends, HTTPException
+from psycopg import sql
 
 from api.auth import auth
 from api.lib.database import PSQLDatabase
-from api.models.auth import RegisterRequest
 from api.models.rows import (
     PermissionNameRow,
     RoleNameRow,
@@ -23,12 +24,14 @@ async def fetch_user_for_login(login: str) -> UserLoginRow | None:
     async with PSQLDatabase() as db:
         return await db.fetchone_as(
             UserLoginRow,
-            f"""
-            SELECT u.id, u.password, u.role_id, r.name AS role_name, u.istituto, u.username
-            FROM utenti u
-            JOIN roles r ON u.role_id = r.id
-            WHERE u.{field} = %s
-            """,
+            sql.SQL(
+                """
+                SELECT u.id, u.password, u.role_id, r.name AS role_name, u.istituto, u.username
+                FROM utenti u
+                         JOIN roles r ON u.role_id = r.id
+                WHERE u.{} = %s
+                """
+            ).format(sql.Identifier(field)),
             (login,),
         )
 
@@ -84,7 +87,7 @@ async def create_user(data: RegisterRequest, hashed_password: str) -> None:
                 data.nome,
                 data.cognome,
                 data.username,
-                str(data.email),
+                data.email,
                 hashed_password,
                 data.istituto.value,
             ),

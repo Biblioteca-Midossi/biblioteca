@@ -1,3 +1,5 @@
+from psycopg import sql
+
 from api.lib.database import PSQLDatabase
 from api.models.requests import UserProfilePatch
 from api.models.rows import UserBasicRow, UserProfileRow
@@ -50,9 +52,13 @@ async def update_user_profile(user_id: int, patch: UserProfilePatch) -> None:
     if not assignments:
         return
 
-    set_clause = ", ".join(f"{col} = %s" for col, _ in assignments)
+    set_clause = sql.SQL(", ").join(
+        sql.SQL("{} = %s").format(sql.Identifier(col)) for col, _ in assignments
+    )
     values = [value for _, value in assignments]
 
     async with PSQLDatabase() as db:
-        await db.execute(f"UPDATE utenti SET {set_clause} WHERE id = %s", (*values, user_id))
+        await db.execute(
+            sql.SQL("UPDATE utenti SET {} WHERE id = %s").format(set_clause), (*values, user_id)
+        )
         await db.commit()

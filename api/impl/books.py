@@ -2,7 +2,7 @@
 
 import json
 import os
-from typing import Annotated
+from typing import Annotated, cast
 
 import psycopg
 from biblioteca_api.apis.books_api_base import BaseBooksApi
@@ -12,6 +12,7 @@ from biblioteca_api.models.books_list_response import BooksListResponse
 from biblioteca_api.models.message_response import MessageResponse
 from biblioteca_api.models.recent_books_list_response import RecentBooksListResponse
 from fastapi import HTTPException, UploadFile
+from psycopg import sql
 from pydantic import Field
 
 from api.impl._security import get_payload, require_permission
@@ -125,7 +126,7 @@ class BooksImpl(BaseBooksApi):
             book_payload = CreateBookPayload.model_validate(json.loads(data))
             # The service returns a JSONResponse carrying the real status
             # (201 for creation and for ISBN-dedupe inventory increments).
-            return await insert_book_into_database(book_payload, thumbnail)
+            return cast(MessageResponse, await insert_book_into_database(book_payload, thumbnail))
         except HTTPException:
             raise
         except Exception as e:
@@ -312,13 +313,11 @@ class BooksImpl(BaseBooksApi):
 
                 # Construct and execute update query
                 if update_fields:
-                    set_clause = ", ".join([f"{k} = %s" for k in update_fields])
+                    assignments = sql.SQL(", ").join(
+                        sql.SQL("{} = %s").format(sql.Identifier(col)) for col in update_fields
+                    )
                     await cursor.execute(
-                        f"""
-                        UPDATE libri
-                        SET {set_clause}
-                        WHERE id_libro = %s
-                        """,
+                        sql.SQL("UPDATE libri SET {} WHERE id_libro = %s").format(assignments),
                         (*update_fields.values(), book_id),
                     )
 
@@ -407,7 +406,10 @@ class BooksImpl(BaseBooksApi):
                     "INSERT INTO generi (nome_genere) VALUES (%s) RETURNING id_genere",
                     (genre,),
                 )
-                id_genere = (await cursor.fetchone())[0]
+                inserted = await cursor.fetchone()
+                if inserted is None:
+                    raise RuntimeError("INSERT INTO generi ... RETURNING returned no row")
+                id_genere = inserted[0]
 
             await cursor.execute(
                 """
@@ -456,7 +458,10 @@ class BooksImpl(BaseBooksApi):
                     "INSERT INTO autori (nome, cognome) VALUES (%s, %s) RETURNING id_autore",
                     (nome, cognome),
                 )
-                id_autore = (await cursor.fetchone())[0]
+                inserted = await cursor.fetchone()
+                if inserted is None:
+                    raise RuntimeError("INSERT INTO autori ... RETURNING returned no row")
+                id_autore = inserted[0]
 
             if (book_id, id_autore) not in seen:
                 await cursor.execute(

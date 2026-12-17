@@ -1,6 +1,7 @@
 """Auth endpoints implemented on top of the generated BaseAuthApi."""
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import bcrypt
 from biblioteca_api.apis.auth_api_base import BaseAuthApi
@@ -9,6 +10,7 @@ from biblioteca_api.models.message_response import MessageResponse
 from biblioteca_api.models.register_request import RegisterRequest
 from fastapi import HTTPException, Response
 from fastapi.responses import JSONResponse
+from starlette.requests import Request
 
 from api.auth import auth
 from api.auth.helpers import (
@@ -25,6 +27,13 @@ from api.lib.logger import log
 from api.models.rows import UserRefreshInfoRow, UserSessionRow
 
 
+def _active_request() -> Request:
+    request = get_active_request()
+    if request is None:
+        raise HTTPException(status_code=500, detail="Request context non disponibile")
+    return request
+
+
 def _message_response(message: str, status_code: int = 200) -> JSONResponse:
     return JSONResponse(
         MessageResponse(message=message).model_dump(by_alias=True),
@@ -37,7 +46,7 @@ class AuthImpl(BaseAuthApi):
         try:
             if await check_user_exists(
                 register_request.username,
-                str(register_request.email),
+                register_request.email,
             ):
                 raise HTTPException(status_code=400, detail="Username o email già in uso")
 
@@ -46,11 +55,14 @@ class AuthImpl(BaseAuthApi):
                 bcrypt.gensalt(),
             ).decode()
             await create_user(register_request, hashed)
-            return JSONResponse(
-                MessageResponse(message="Registrazione avvenuta con successo").model_dump(
-                    by_alias=True
+            return cast(
+                MessageResponse,
+                JSONResponse(
+                    MessageResponse(message="Registrazione avvenuta con successo").model_dump(
+                        by_alias=True
+                    ),
+                    201,
                 ),
-                201,
             )
         except HTTPException:
             raise
@@ -96,7 +108,7 @@ class AuthImpl(BaseAuthApi):
             resp = _message_response("Login effettuato con successo")
             auth.set_access_cookies(access_token, resp, max_age=auth.access_max_age())
             auth.set_refresh_cookies(refresh_token_str, resp, max_age=auth.refresh_max_age())
-            return resp
+            return cast(MessageResponse, resp)
         except HTTPException:
             raise
         except Exception as e:
@@ -105,7 +117,7 @@ class AuthImpl(BaseAuthApi):
 
     async def refresh(self) -> MessageResponse:
         try:
-            request = get_active_request()
+            request = _active_request()
             refresh_token = request.cookies.get("refresh_token")
             if not refresh_token:
                 raise HTTPException(status_code=401, detail="Refresh token mancante")
@@ -177,7 +189,7 @@ class AuthImpl(BaseAuthApi):
             resp = _message_response("Token aggiornato con successo")
             auth.set_access_cookies(new_access, resp, max_age=auth.access_max_age())
             auth.set_refresh_cookies(new_refresh, resp, max_age=auth.refresh_max_age())
-            return resp
+            return cast(MessageResponse, resp)
         except HTTPException:
             raise
         except Exception as e:
@@ -185,7 +197,7 @@ class AuthImpl(BaseAuthApi):
             raise HTTPException(status_code=401, detail="Refresh token non valido") from e
 
     async def logout(self) -> MessageResponse:
-        request = get_active_request()
+        request = _active_request()
         response = Response()
         refresh_token = request.cookies.get("refresh_token")
         if refresh_token:

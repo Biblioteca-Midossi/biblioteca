@@ -4,6 +4,7 @@ from typing import TypeVar
 import bcrypt
 import psycopg
 from psycopg import AsyncConnection
+from psycopg.abc import QueryNoTemplate
 from psycopg.rows import class_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
@@ -89,12 +90,12 @@ class PSQLDatabase:
             return self.cursor
         raise Exception("No cursor available")
 
-    async def execute(self, sql: str, params: tuple = ()) -> None:
+    async def execute(self, sql: QueryNoTemplate, params: tuple = ()) -> None:
         cursor = self.get_cursor()
         await cursor.execute(sql, params)
 
     async def fetchone_as[M: BaseModel](
-        self, model: type[M], sql: str, params: tuple = ()
+        self, model: type[M], sql: QueryNoTemplate, params: tuple = ()
     ) -> M | None:
         if not self.conn:
             raise Exception("No connection available")
@@ -103,7 +104,7 @@ class PSQLDatabase:
             return await cursor.fetchone()
 
     async def fetchall_as[M: BaseModel](
-        self, model: type[M], sql: str, params: tuple = ()
+        self, model: type[M], sql: QueryNoTemplate, params: tuple = ()
     ) -> list[M]:
         if not self.conn:
             raise Exception("No connection available")
@@ -111,14 +112,14 @@ class PSQLDatabase:
             await cursor.execute(sql, params)
             return list(await cursor.fetchall())
 
-    async def fetch_scalar(self, sql: str, params: tuple = ()) -> int:
+    async def fetch_scalar(self, sql: QueryNoTemplate, params: tuple = ()) -> int:
         """Single-value query that MUST return a row (COUNT, RETURNING...)."""
         value = await self.fetch_scalar_or_none(sql, params)
         if value is None:
             raise Exception("fetch_scalar: no result")
         return value
 
-    async def fetch_scalar_or_none(self, sql: str, params: tuple = ()) -> int | None:
+    async def fetch_scalar_or_none(self, sql: QueryNoTemplate, params: tuple = ()) -> int | None:
         """Single-value query that may legitimately return no row (find-by-key lookups)."""
         cursor = self.get_cursor()
         await cursor.execute(sql, params)

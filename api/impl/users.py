@@ -6,15 +6,16 @@ from biblioteca_api.models.update_user_data import UpdateUserData
 from biblioteca_api.models.update_user_request import UpdateUserRequest
 from biblioteca_api.models.user_list_item import UserListItem
 from biblioteca_api.models.user_profile_out import UserProfileOut
+from biblioteca_api.models.user_profile_update import UserProfileUpdate
 from biblioteca_api.models.users_list_response import UsersListResponse
 from biblioteca_api.models.users_recent_list_response import UsersRecentListResponse
 from fastapi import HTTPException, UploadFile
+from psycopg import sql
 
 from api.auth.helpers import fetch_user_permissions
 from api.impl._security import get_payload, require_permission
 from api.lib.database import PSQLDatabase
 from api.lib.logger import log
-from api.models.auth import UserProfileUpdate
 from api.models.requests import UpdateUserPayload, UserProfilePatch
 from api.models.rows import (
     RolePositionRow,
@@ -74,7 +75,7 @@ class UsersImpl(BaseUsersApi):
     ) -> MessageResponse:
         payload = await get_payload()
         user_id = int(payload.sub)
-        patch = UserProfilePatch()
+        picture_path: str | None = None
 
         # Handle file upload if needed
         if file and file.filename and file.size:
@@ -96,13 +97,16 @@ class UsersImpl(BaseUsersApi):
                     "SELECT profile_picture FROM utenti WHERE id = %s",
                     (user_id,),
                 )
-            patch.profile_picture = row.profile_picture if row else None
+            picture_path = row.profile_picture if row else None
 
-        if profile_update:
-            updates = profile_update.model_dump(mode="python", exclude_unset=True)
-            if "istituto" in updates and updates["istituto"] is not None:
-                updates["istituto"] = updates["istituto"].value
-            patch = patch.model_copy(update=updates)
+        updates = (
+            profile_update.model_dump(mode="python", exclude_unset=True) if profile_update else {}
+        )
+        if updates.get("istituto") is not None:
+            updates["istituto"] = updates["istituto"].value
+        patch = UserProfilePatch(**updates)
+        if picture_path is not None:
+            patch.profile_picture = picture_path
 
         if not patch.model_fields_set:
             raise HTTPException(status_code=400, detail="Nessun campo da aggiornare")
@@ -218,7 +222,7 @@ class UsersImpl(BaseUsersApi):
 
         # If changing role, validate new role is lower rank than current user
         if user_data.ruolo is not None:
-            new_role_id = int(user_data.ruolo)
+            new_role_id = user_data.ruolo
             async with PSQLDatabase() as db:
                 new_pos = await db.fetchone_as(
                     RolePositionRow,
@@ -243,15 +247,17 @@ class UsersImpl(BaseUsersApi):
             "email": "email",
         }
         updates = user_data.model_dump(exclude_unset=True)
-        set_clause = ", ".join(f"{field_columns[key]} = %s" for key in updates)
+        set_clause = sql.SQL(", ").join(
+            sql.SQL("{} = %s").format(sql.Identifier(field_columns[key])) for key in updates
+        )
 
-        if not set_clause:
+        if not updates:
             raise HTTPException(status_code=400, detail="Nessun campo valido da aggiornare")
 
         async with PSQLDatabase() as db:
             updated = await db.fetchone_as(
                 UserIdRow,
-                f"UPDATE utenti SET {set_clause} WHERE id = %s RETURNING id",
+                sql.SQL("UPDATE utenti SET {} WHERE id = %s RETURNING id").format(set_clause),
                 (*updates.values(), user_id),
             )
             if not updated:
