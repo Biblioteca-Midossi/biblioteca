@@ -1,29 +1,31 @@
+import { getBreakpoints } from '@local/components/Utils/getBreakpoints'
+import { useBooks, useDeleteBook, useEditBook } from '@local/hooks/books'
+import type { BookListItem } from '@local/types/book'
 import { useEffect, useMemo, useState } from 'react'
-import useBookStore from "@local/hooks/useBookStore"
-import { getBreakpoints } from "@local/components/Utils/getBreakpoints"
-import type { Book } from '@local/types/book'
 
 export const useBookGrid = () => {
-  const { books, singleBook, maxpage, fetchBooks, fetchSingleBook, editBook, deleteBook } = useBookStore()
-
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
-  const [selectedBook, setSelectedBook] = useState<Partial<Book> | null>(null)
+  const [selectedBook, setSelectedBook] = useState<Partial<BookListItem> | null>(null)
 
   const currentBreakpoint = getBreakpoints()
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [page, setPage] = useState<number>(1)
 
   const limit =
-    (currentBreakpoint === "xl") ? 8
-    : (currentBreakpoint === 'lg') ? 6
-    : (currentBreakpoint === 'md') ? 4
-    : (currentBreakpoint === 'sm') ? 4
-    : 2
+    currentBreakpoint === 'xl'
+      ? 8
+      : currentBreakpoint === 'lg'
+        ? 6
+        : currentBreakpoint === 'md'
+          ? 4
+          : 2
 
-  const filteredBooks = useMemo(() => {
-    if (!(books instanceof Array)) return []
-    return books.sort((a, b) => a.id - b.id)
-  }, [books])
+  const booksQuery = useBooks(page, limit, searchQuery || null)
+  const editBook = useEditBook()
+  const deleteBook = useDeleteBook()
+
+  const books = useMemo(() => booksQuery.data?.books ?? [], [booksQuery.data])
+  const maxpage = booksQuery.data?.maxpage ?? 1
 
   const handleSearch = (query: string) => {
     setSearchQuery(query)
@@ -35,26 +37,23 @@ export const useBookGrid = () => {
   }
 
   useEffect(() => {
-    void fetchBooks(page, limit, searchQuery)
-  }, [page, limit, searchQuery, fetchBooks])
+    setSelectedBook(null)
+  }, [page, limit, searchQuery])
 
   return {
     books,
-    singleBook,
-    filteredBooks,
     maxpage,
     page,
     limit,
     anchorEl,
     selectedBook,
     currentBreakpoint,
+    isLoading: booksQuery.isPending,
     setAnchorEl,
     setSelectedBook,
     handleSearch,
     handlePageChange,
-    fetchBooks,
-    fetchSingleBook,
-    editBook,
-    deleteBook
+    editBook: editBook.mutateAsync,
+    deleteBook: deleteBook.mutateAsync,
   }
 }

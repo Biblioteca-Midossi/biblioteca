@@ -1,0 +1,15 @@
+[package]
+name = "biblioteca-migrator"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "biblioteca-migrator"
+path = "main.rs"
+
+[dependencies]
+dotenvy = "0.15"
+refinery = { version = "0.10", features = ["tokio-postgres"] }
+tokio = { version = "1", features = ["macros", "rt"] }
+tokio-postgres = "0.7"

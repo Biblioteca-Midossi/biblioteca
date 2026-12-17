@@ -1,28 +1,15 @@
-/*
-Books fields will always be ordered like in this in the suite entirety,
-apart from database initialization.
- */
+import type { BookResponse } from '@local/api'
 
-export interface Book {
-  // ID FROM DB
-  id: number
-
-  // Collocazione
-  istituto: string
-  scaffale: string
-
-  // Autore/i
-  autori: Array<string>
-  nomeAutore?: Array<string>
-  cognomeAutore?: Array<string>
-
-  // Libro
-  isbn: string
-  titolo: string
-  genere: Array<string>
-  quantita: string
-  casaEditrice: string
-  descrizione: string
+/** Store-level book view: BookResponse with `autori` flattened to a display string and the File kept for edit flows. */
+export interface BookListItem extends Omit<BookResponse, 'autori'> {
+  autori: string
   copertina: File | null
-  coverUrl: string
+}
+
+export function toBookListItem(book: BookResponse): BookListItem {
+  return {
+    ...book,
+    autori: book.autori.join(', '),
+    copertina: null,
+  }
 }

@@ -15,6 +15,11 @@
 **/.mypy_cache/
 **/.ruff_cache/
 
+### Generated sources / Rust build output
+contracts_gen/
+src/api/
+migrator/target/
+
 ### Node / React / TypeScript
 **/node_modules/
 **/dist/

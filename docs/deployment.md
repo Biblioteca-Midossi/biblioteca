@@ -65,20 +65,11 @@ Typical pattern:
 2. Attach `biblioteca` to that network.
 3. Let Caddy, Traefik, or Nginx route HTTPS traffic to `biblioteca:4000`.
 
-## Database initialization
+## Database migrations
 
-PostgreSQL runs all SQL files in `dbinit/` only when the database volume is first created.
+Schema changes live in `dbinit/V*__*.sql` and are applied by the embedded refinery migrator (`migrator/`):
 
-If you change initialization SQL after a database already exists, those changes will not automatically run. For development, you can reset the database with:
+- Local development: `bun run migrate` (reads `DATABASE_URL` from `.env`).
+- Docker: the app image runs `biblioteca-migrator` on startup before uvicorn, after `postgres` is healthy.
 
-```bash
-docker compose down -v
-```
-
-Then start again:
-
-```bash
-docker compose up --build
-```
-
-Warning: `docker compose down -v` deletes the PostgreSQL volume and all data.
+New Docker volumes start with an empty database; do not mount `dbinit/` into `docker-entrypoint-initdb.d`.

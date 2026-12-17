@@ -1,10 +1,12 @@
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
+from api.models.enums import BookIstituto, Istituto
+
 
 class CollocazioneData(BaseModel):
     scaffale: str
-    istituto: str
+    istituto: BookIstituto
 
 
 class AutoreData(BaseModel):
@@ -29,7 +31,7 @@ class CreateBookPayload(BaseModel):
     quantita: int
     casa_editrice: str
     descrizione: str
-    istituto: str
+    istituto: BookIstituto
     scaffale: str
     nome_autore: list[str]
     cognome_autore: list[str]
@@ -46,6 +48,8 @@ class UpdateBookPayload(BaseModel):
     descrizione: str | None = None
     nome_autore: list[str] | None = None
     cognome_autore: list[str] | None = None
+    istituto: BookIstituto | None = None
+    scaffale: str | None = None
 
 
 class UpdateUserPayload(BaseModel):
@@ -56,3 +60,16 @@ class UpdateUserPayload(BaseModel):
     username: str | None = None
     ruolo: int | None = None
     email: str | None = None
+
+
+class UserProfilePatch(BaseModel):
+    """Partial profile update for the authenticated user (all fields optional)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    profile_picture: str | None = None
+    nome: str | None = None
+    cognome: str | None = None
+    email: str | None = None
+    bio: str | None = None
+    istituto: Istituto | None = None

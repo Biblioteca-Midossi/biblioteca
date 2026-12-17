@@ -1,9 +1,9 @@
-import { Box, Button, Group, Image, SimpleGrid, TextInput } from '@mantine/core'
-import { modals } from '@mantine/modals'
+import { BookIstituto } from '@local/api'
+import type { BookListItem } from '@local/types/book'
+import { Box, Button, Group, Image, Select, SimpleGrid, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
-import { useEffect } from 'react'
 import type { ChangeEvent } from 'react'
-import type { Book } from '@local/types/book'
+import { useEffect } from 'react'
 
 export interface EditBookFormValues {
   titolo: string
@@ -21,12 +21,12 @@ export interface EditBookFormValues {
 }
 
 interface BookEditFormContentProps {
-  book: Partial<Book> | null
+  book: Partial<BookListItem> | null
   onClose: () => void
   onSubmit: (values: EditBookFormValues) => Promise<void>
 }
 
-function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormContentProps) {
+export function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormContentProps) {
   const form = useForm<EditBookFormValues>({
     initialValues: {
       titolo: '',
@@ -48,16 +48,16 @@ function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormContentPro
     if (book) {
       form.setValues({
         titolo: book.titolo || '',
-        nomeAutore: book.nomeAutore?.join(', ') || '',
-        cognomeAutore: book.cognomeAutore?.join(', ') || '',
+        nomeAutore: '',
+        cognomeAutore: '',
         isbn: book.isbn || '',
         genere: book.genere?.join(', ') || '',
-        quantita: book.quantita || '',
+        quantita: String(book.quantita ?? ''),
         casaEditrice: book.casaEditrice || '',
         istituto: book.istituto || '',
         scaffale: book.scaffale || '',
         descrizione: book.descrizione || '',
-        copertina: book.copertina || null,
+        copertina: null,
         coverUrl: book.coverUrl || '',
       })
     }
@@ -75,13 +75,24 @@ function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormContentPro
     <form onSubmit={form.onSubmit(onSubmit)}>
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md" mt="sm">
         <TextInput label="Titolo" {...form.getInputProps('titolo')} />
-        <TextInput label="Nome Autore (separato da virgole)" {...form.getInputProps('nomeAutore')} />
-        <TextInput label="Cognome Autore (separato da virgole)" {...form.getInputProps('cognomeAutore')} />
+        <TextInput
+          label="Nome Autore (separato da virgole)"
+          {...form.getInputProps('nomeAutore')}
+        />
+        <TextInput
+          label="Cognome Autore (separato da virgole)"
+          {...form.getInputProps('cognomeAutore')}
+        />
         <TextInput label="ISBN" {...form.getInputProps('isbn')} />
         <TextInput label="Genere (separato da virgole)" {...form.getInputProps('genere')} />
         <TextInput label="Quantità" type="number" {...form.getInputProps('quantita')} />
         <TextInput label="Casa Editrice" {...form.getInputProps('casaEditrice')} />
-        <TextInput label="Istituto" {...form.getInputProps('istituto')} />
+        <Select
+          clearable
+          data={Object.values(BookIstituto)}
+          label="Istituto"
+          {...form.getInputProps('istituto')}
+        />
         <TextInput label="Scaffale" {...form.getInputProps('scaffale')} />
       </SimpleGrid>
       <Box mt="md">
@@ -94,18 +105,11 @@ function BookEditFormContent({ book, onClose, onSubmit }: BookEditFormContentPro
         )}
       </Box>
       <Group justify="flex-end" mt="md">
-        <Button onClick={onClose} variant="default">Annulla</Button>
+        <Button onClick={onClose} variant="default">
+          Annulla
+        </Button>
         <Button type="submit">Salva Modifiche</Button>
       </Group>
     </form>
   )
-}
-
-export function openBookEditModal(book: Partial<Book> | null, onSubmit: (values: EditBookFormValues) => Promise<void>) {
-  const modalId = modals.open({
-    title: 'Modifica Libro',
-    size: 'lg',
-    centered: true,
-    children: <BookEditFormContent book={book} onSubmit={onSubmit} onClose={() => modals.close(modalId)} />,
-  })
 }

@@ -1,8 +1,6 @@
--- Migration 0005: Permission system (roles, permissions, sessions).
+-- V5: Permission system (roles, permissions, sessions).
 -- Idempotent: tables use IF NOT EXISTS; data migration only runs
 -- if legacy ruolo column exists.
-
-BEGIN;
 
 -- ══════════════════ NEW TABLES ══════════════════
 
@@ -118,5 +116,3 @@ BEGIN
         ALTER TABLE utenti ALTER COLUMN role_id SET DEFAULT (SELECT id FROM roles WHERE name = 'utente');
     END IF;
 END $$;
-
-COMMIT;

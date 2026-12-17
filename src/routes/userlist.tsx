@@ -1,12 +1,13 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { Box, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import type { UpdateUserData, UserListItem } from '@local/api'
+import { ProtectedPage } from '@local/components/ProtectedPage'
+import { useDeleteUser, useUpdateUser, useUsers } from '@local/hooks/users'
+import { ActionIcon, Box, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { modals } from '@mantine/modals'
+import { IconEdit, IconTrash } from '@tabler/icons-react'
+import { createFileRoute } from '@tanstack/react-router'
 import { DataTable } from 'mantine-datatable'
-import { updateUser, useUserlist } from '@local/hooks/useUserlist'
-import { ProtectedPage } from '@local/components/ProtectedPage'
-import type { User } from '@local/types/user'
+import { useEffect, useState } from 'react'
 
 export const Route = createFileRoute('/userlist')({
   component: () => (
@@ -22,7 +23,7 @@ interface RoleOption {
 }
 
 function useRoles() {
-  const [roles, setRoles] = useState<RoleOption[]>([])
+  const [roles, setRoles] = useState<Array<RoleOption>>([])
 
   useEffect(() => {
     // Hardcoded roles matching DB seed. Replace with API call later.
@@ -37,12 +38,13 @@ function useRoles() {
 }
 
 interface EditUserFormProps {
-  user: User
+  user: UserListItem
   onSaved: () => void
 }
 
 function EditUserForm({ user, onSaved }: EditUserFormProps) {
   const roleOptions = useRoles()
+  const updateUserMutation = useUpdateUser()
 
   const form = useForm({
     initialValues: {
@@ -54,12 +56,15 @@ function EditUserForm({ user, onSaved }: EditUserFormProps) {
   })
 
   async function handleSave() {
-    const updatedUser = { ...user, ruolo: Number(form.values.ruolo) }
-    const result = await updateUser(user.id, updatedUser)
-    if (result.success) {
-      modals.closeAll()
-      onSaved()
+    const updatedUser: UpdateUserData = {
+      nome: form.values.nome,
+      cognome: form.values.cognome,
+      email: form.values.email,
+      ruolo: Number(form.values.ruolo),
     }
+    await updateUserMutation.mutateAsync({ userId: user.id, userData: updatedUser })
+    modals.closeAll()
+    onSaved()
   }
 
   return (
@@ -76,7 +81,9 @@ function EditUserForm({ user, onSaved }: EditUserFormProps) {
         />
       </Stack>
       <Group justify="flex-end" mt="md">
-        <Button variant="default" onClick={() => modals.closeAll()}>Cancel</Button>
+        <Button variant="default" onClick={() => modals.closeAll()}>
+          Cancel
+        </Button>
         <Button onClick={handleSave}>Save</Button>
       </Group>
     </>
@@ -87,13 +94,38 @@ function UserList() {
   const [page, setPage] = useState<number>(1)
   const [rowsPerPage, setRowsPerPage] = useState(10)
 
-  const { users, loading, totalUsers, refetch } = useUserlist(page - 1, rowsPerPage)
+  const usersQuery = useUsers((page - 1) * rowsPerPage, rowsPerPage)
+  const deleteUserMutation = useDeleteUser()
+  const users = usersQuery.data?.users ?? []
+  const totalUsers = usersQuery.data?.total ?? 0
 
-  function handleEdit(user: User) {
+  function handleEdit(user: UserListItem) {
     modals.open({
-      title: <Text>Editing <code>{user.username}</code> (ID {user.id})</Text>,
+      title: (
+        <Text>
+          Editing <code>{user.username}</code> (ID {user.id})
+        </Text>
+      ),
       centered: true,
-      children: <EditUserForm user={user} onSaved={refetch} />,
+      children: <EditUserForm user={user} onSaved={() => void usersQuery.refetch()} />,
+    })
+  }
+
+  function handleDelete(user: UserListItem) {
+    modals.openConfirmModal({
+      title: 'Conferma eliminazione',
+      centered: true,
+      children: (
+        <Text size="sm">
+          Sei sicuro di voler eliminare l&apos;utente &quot;{user.username}&quot;? Questa azione non
+          può essere annullata.
+        </Text>
+      ),
+      labels: { confirm: 'Elimina', cancel: 'Annulla' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => {
+        void deleteUserMutation.mutateAsync(user.id)
+      },
     })
   }
 
@@ -102,24 +134,29 @@ function UserList() {
     {
       accessor: 'nome',
       title: 'Name',
-      render: (user: User) => `${user.nome} ${user.cognome}`,
+      render: (user: UserListItem) => `${user.nome} ${user.cognome}`,
     },
     { accessor: 'username', title: 'Username' },
     { accessor: 'email', title: 'Email' },
     {
       accessor: 'roleName',
       title: 'Role',
-      render: (user: User) => user.roleName,
+      render: (user: UserListItem) => user.roleName,
     },
     {
       accessor: 'actions',
-      title: 'Actions',
-      render: (user: User) => (
-        <Button variant="outline" size="xs" onClick={() => handleEdit(user)}>
-          Edit
-        </Button>
+      title: '',
+      render: (user: UserListItem) => (
+        <Group gap="xs" wrap="nowrap">
+          <ActionIcon variant="subtle" onClick={() => handleEdit(user)}>
+            <IconEdit size={16} />
+          </ActionIcon>
+          <ActionIcon variant="subtle" color="red" onClick={() => handleDelete(user)}>
+            <IconTrash size={16} />
+          </ActionIcon>
+        </Group>
       ),
-    }
+    },
   ]
 
   return (
@@ -130,7 +167,7 @@ function UserList() {
         shadow="sm"
         columns={columns}
         records={users}
-        fetching={loading}
+        fetching={usersQuery.isPending}
         page={page}
         onPageChange={setPage}
         totalRecords={totalUsers}

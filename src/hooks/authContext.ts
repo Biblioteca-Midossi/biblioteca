@@ -1,8 +1,8 @@
+import type { UserProfileOut } from '@local/api'
 import { useRouterState } from '@tanstack/react-router'
-import type { User } from "@local/types/user"
 
 export interface AuthState {
-  user: User | null
+  user: UserProfileOut | null
   loading: boolean
 }
 
@@ -16,11 +16,11 @@ export function useAuth(): AuthState {
     select: (s) => {
       const ctx = s.matches[0]?.context as { auth?: AuthState } | undefined
       return ctx?.auth ?? defaultAuthState
-    }
+    },
   })
 }
 
 /** Check if user has a specific named permission. */
-export function hasPermission(user: User | null, permission: string): boolean {
+export function hasPermission(user: UserProfileOut | null, permission: string): boolean {
   return user?.permissions?.includes(permission) ?? false
 }

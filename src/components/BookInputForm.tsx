@@ -1,8 +1,8 @@
-import { Button, Group, Select, Stack, Tabs, TextInput, Textarea, Tooltip } from '@mantine/core'
-import { modals } from '@mantine/modals'
+import { BookIstituto } from '@local/api'
+import { useAddBook } from '@local/hooks/books'
+import { Button, Group, Select, Stack, Tabs, Textarea, TextInput, Tooltip } from '@mantine/core'
 import { useForm } from '@mantine/form'
 import { IconHelp } from '@tabler/icons-react'
-import useBookStore from '@local/hooks/useBookStore'
 import type { ChangeEvent } from 'react'
 
 interface BookFormValues {
@@ -24,8 +24,8 @@ interface BookAddFormContentProps {
   onClose: () => void
 }
 
-function BookAddFormContent({ onClose }: BookAddFormContentProps) {
-  const { addBook } = useBookStore()
+export function BookAddFormContent({ onClose }: BookAddFormContentProps) {
+  const addBook = useAddBook()
 
   const form = useForm<BookFormValues>({
     initialValues: {
@@ -62,27 +62,26 @@ function BookAddFormContent({ onClose }: BookAddFormContentProps) {
   }
 
   async function handleSubmit(values: BookFormValues) {
-    const success = await addBook({
-      istituto: values.istituto,
-      scaffale: values.scaffale,
-      nomeAutore: values.nomeAutore ? [values.nomeAutore] : [],
-      cognomeAutore: values.cognomeAutore ? [values.cognomeAutore] : [],
-      isbn: values.isbn,
-      titolo: values.titolo,
-      genere: values.genere ? [values.genere] : [],
-      quantita: values.quantita,
-      casaEditrice: values.casaEditrice,
-      descrizione: values.descrizione,
-      copertina: values.copertina,
+    await addBook.mutateAsync({
+      book: {
+        isbn: values.isbn,
+        titolo: values.titolo,
+        genere: values.genere ? [values.genere] : [],
+        quantita: Number(values.quantita),
+        casaEditrice: values.casaEditrice,
+        descrizione: values.descrizione,
+        istituto: values.istituto as BookIstituto,
+        scaffale: values.scaffale,
+        nomeAutore: values.nomeAutore ? [values.nomeAutore] : [],
+        cognomeAutore: values.cognomeAutore ? [values.cognomeAutore] : [],
+      },
+      thumbnail: values.copertina,
     })
-
-    if (success) {
-      clearForm()
-      onClose()
-    }
+    clearForm()
+    onClose()
   }
 
-  const istituti = ["ITT", "LAC", "LAV"]
+  const istituti = Object.values(BookIstituto)
 
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
@@ -98,17 +97,19 @@ function BookAddFormContent({ onClose }: BookAddFormContentProps) {
             <Select
               required
               data={istituti}
-              label="Istituto per Nome o ID (es. ITT, 1)"
+              label="Istituto"
               className="transition-none"
               classNames={{
-                dropdown: "!rounded-t-none !border-t-0 !border-[var(--mantine-primary-color-filled)]",
-                input: "!transition-none [&[data-expanded]]:!rounded-b-none [&[data-expanded]]:!border-[var(--mantine-primary-color-filled)]"
+                dropdown:
+                  '!rounded-t-none !border-t-0 !border-[var(--mantine-primary-color-filled)]',
+                input:
+                  '!transition-none [&[data-expanded]]:!rounded-b-none [&[data-expanded]]:!border-[var(--mantine-primary-color-filled)]',
               }}
               comboboxProps={{
                 position: 'bottom',
                 offset: 0,
                 withinPortal: true,
-                middlewares: { flip: false, shift: false }
+                middlewares: { flip: false, shift: false },
               }}
               rightSection={
                 <Tooltip label="ITT: 1, LAC: 2, LAV: 3">
@@ -127,46 +128,18 @@ function BookAddFormContent({ onClose }: BookAddFormContentProps) {
 
         <Tabs.Panel value="autore" pt="xs">
           <Stack gap="xs">
-            <TextInput
-              required
-              label="Nome"
-              {...form.getInputProps('nomeAutore')}
-            />
-            <TextInput
-              required
-              label="Cognome"
-              {...form.getInputProps('cognomeAutore')}
-            />
+            <TextInput required label="Nome" {...form.getInputProps('nomeAutore')} />
+            <TextInput required label="Cognome" {...form.getInputProps('cognomeAutore')} />
           </Stack>
         </Tabs.Panel>
 
         <Tabs.Panel value="libro" pt="xs">
           <Stack gap="xs">
-            <TextInput
-              required
-              label="Isbn"
-              {...form.getInputProps('isbn')}
-            />
-            <TextInput
-              required
-              label="Titolo"
-              {...form.getInputProps('titolo')}
-            />
-            <TextInput
-              required
-              label="Genere"
-              {...form.getInputProps('genere')}
-            />
-            <TextInput
-              required
-              label="Quantità"
-              {...form.getInputProps('quantita')}
-            />
-            <TextInput
-              required
-              label="Casa Editrice"
-              {...form.getInputProps('casaEditrice')}
-            />
+            <TextInput required label="Isbn" {...form.getInputProps('isbn')} />
+            <TextInput required label="Titolo" {...form.getInputProps('titolo')} />
+            <TextInput required label="Genere" {...form.getInputProps('genere')} />
+            <TextInput required label="Quantità" {...form.getInputProps('quantita')} />
+            <TextInput required label="Casa Editrice" {...form.getInputProps('casaEditrice')} />
             <Textarea
               required
               label="Descrizione"
@@ -174,19 +147,9 @@ function BookAddFormContent({ onClose }: BookAddFormContentProps) {
               description={`${form.values.descrizione.length}/1024`}
               maxLength={1024}
             />
-            <Button
-              variant="outline"
-              color="midossi"
-              component="label"
-              fullWidth
-            >
+            <Button variant="outline" component="label" fullWidth>
               Carica copertina
-              <input
-                type="file"
-                accept="file"
-                onChange={onSelectFile}
-                hidden
-              />
+              <input type="file" accept="file" onChange={onSelectFile} hidden />
             </Button>
             {form.values.preview && (
               <div className="flex justify-center">
@@ -198,17 +161,11 @@ function BookAddFormContent({ onClose }: BookAddFormContentProps) {
       </Tabs>
 
       <Group justify="flex-end" mt="md">
-        <Button onClick={onClose} variant="default">Annulla</Button>
+        <Button onClick={onClose} variant="default">
+          Annulla
+        </Button>
         <Button type="submit">Conferma</Button>
       </Group>
     </form>
   )
-}
-
-export function openBookAddModal() {
-  const modalId = modals.open({
-    title: 'Aggiungi Libro',
-    size: 'lg',
-    children: <BookAddFormContent onClose={() => modals.close(modalId)} />,
-  })
 }

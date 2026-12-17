@@ -1,7 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { BookGridDashboard } from '@local/components/BookGrid/BookGridDashboard'
+import { openBookAddModal } from '@local/components/BookModals'
+import { ProtectedPage } from '@local/components/ProtectedPage'
+import { StatCard } from '@local/components/StatCard'
+import { UserCard } from '@local/components/UserCard'
+import { useRecentBooks } from '@local/hooks/books'
+import { useRecentUsers } from '@local/hooks/users'
 import {
   Alert,
-  Box, Button,
+  Box,
+  Button,
   Card,
   Container,
   Group,
@@ -11,17 +18,8 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { notifications } from '@mantine/notifications'
-import { useEffect, useState } from 'react'
-import { openBookAddModal } from '@local/components/BookInputForm'
-import { BookGridDashboard } from '@local/components/BookGrid/BookGridDashboard'
-import { ProtectedPage } from '@local/components/ProtectedPage'
-import { api } from '@local/hooks/api'
-import { IconPlus } from "@tabler/icons-react"
-import { UserCard } from "@local/components/UserCard"
-import { StatCard } from "@local/components/StatCard"
-import type { Book } from '@local/types/book'
-import type { User } from '@local/types/user'
+import { IconPlus } from '@tabler/icons-react'
+import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/dashboard')({
   component: () => (
@@ -32,50 +30,33 @@ export const Route = createFileRoute('/dashboard')({
 })
 
 function Dashboard() {
-  const [recentBooks, setRecentBooks] = useState<Array<Partial<Book>>>([])
-  const [newUsers, setNewUsers] = useState<Array<Partial<User>>>([])
-  const [stats] = useState({ total_books: 0, total_users: 0 })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const recentBooksQuery = useRecentBooks(5)
+  const recentUsersQuery = useRecentUsers(5)
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true)
-      setError(null)
-      try {
-        const [booksRes, usersRes] = await Promise.all([
-          api.get('/books/recent?limit=5'),
-          api.get('/users/recent?limit=5'),
-        ])
-
-        setRecentBooks(booksRes.data?.books || [])
-        setNewUsers(usersRes.data?.users || [])
-      } catch (err: any) {
-        notifications.show({
-          title: 'Errore',
-          message: err?.message || 'Impossibile caricare i dati della dashboard',
-          color: 'red',
-        })
-        setError(err?.message || 'Failed to load dashboard data')
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    void fetchData()
-  }, [])
+  const recentBooks = recentBooksQuery.data ?? []
+  const newUsers = recentUsersQuery.data ?? []
+  const loading = recentBooksQuery.isPending || recentUsersQuery.isPending
+  const stats = { total_books: 0, total_users: 0 }
 
   return (
     <Box className="flex flex-col items-center w-full py-4">
       <Container fluid className="max-w-full px-8">
         <Box mb="xl">
-          <Title order={2} fw={600}>Dashboard</Title>
-          <Text size="sm" c="dimmed">Overview of your library management system</Text>
+          <Title order={2} fw={600}>
+            Dashboard
+          </Title>
+          <Text size="sm" c="dimmed">
+            Overview of your library management system
+          </Text>
         </Box>
 
-        {error && <Alert color="red" mb="md">{error}</Alert>}
+        {(recentBooksQuery.isError || recentUsersQuery.isError) && (
+          <Alert color="red" mb="md">
+            Impossibile caricare i dati della dashboard
+          </Alert>
+        )}
 
-        <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing="md" mb="xl">
+        <SimpleGrid cols={{ base: 2, sm: 2, md: 4 }} spacing="md" mb="xl">
           <StatCard loading={loading} title="Total Books" value={stats.total_books} />
           <StatCard loading={loading} title="Total Users" value={stats.total_users} />
           <StatCard loading={loading} title="Recent Books" value={recentBooks.length} />
@@ -84,12 +65,14 @@ function Dashboard() {
 
         <Box mb="xl">
           <Group align="center" mb="xs">
-            <Title order={4} fw={600}>Recently Added Books</Title>
+            <Title order={4} fw={600}>
+              Recently Added Books
+            </Title>
             <Button leftSection={<IconPlus size={16} />} onClick={openBookAddModal}>
               New Book
             </Button>
           </Group>
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3, lg: 4 }} spacing="md">
+          <SimpleGrid cols={{ base: 3, sm: 3, md: 6, lg: 8 }} spacing="md">
             {loading ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <Card key={i}>
@@ -105,12 +88,23 @@ function Dashboard() {
                 <Card key={book.id} className="h-full flex flex-col">
                   {book.coverUrl && (
                     <Card.Section>
-                      <Image src={book.coverUrl} alt={book.titolo} height={200} />
+                      <Image
+                        className="aspect-1/1.5 cursor-pointer"
+                        src={book.coverUrl}
+                        alt={book.titolo}
+                        height={200}
+                      />
                     </Card.Section>
                   )}
                   <Box mt="sm" className="grow">
-                    <Text size="sm" fw={600} truncate>{book.titolo}</Text>
-                    {book.autori && <Text size="xs" c="dimmed">{book.autori instanceof Array ? book.autori.join(', ') : book.autori}</Text>}
+                    <Text size="sm" fw={600} truncate>
+                      {book.titolo}
+                    </Text>
+                    {book.autori && (
+                      <Text size="xs" c="dimmed">
+                        {Array.isArray(book.autori) ? book.autori.join(', ') : book.autori}
+                      </Text>
+                    )}
                   </Box>
                 </Card>
               ))
@@ -121,8 +115,10 @@ function Dashboard() {
         </Box>
 
         <Box mb="xl">
-          <Title order={4} mb="sm" fw={600}>New Users</Title>
-          <SimpleGrid cols={{ base: 1, sm: 2, md: 3, lg: 4 }} spacing="md">
+          <Title order={4} mb="sm" fw={600}>
+            New Users
+          </Title>
+          <SimpleGrid cols={{ base: 2, sm: 2, md: 3, lg: 4 }} spacing="md">
             {loading ? (
               Array.from({ length: 3 }).map((_, i) => (
                 <Card key={i}>
@@ -136,9 +132,7 @@ function Dashboard() {
                 </Card>
               ))
             ) : newUsers.length > 0 ? (
-              newUsers.map((user) => (
-                <UserCard key={user.id} user={user}/>
-              ))
+              newUsers.map((user) => <UserCard key={user.id} user={user} />)
             ) : (
               <Text c="dimmed">No new users yet</Text>
             )}
@@ -146,7 +140,9 @@ function Dashboard() {
         </Box>
 
         <Box mt="xl">
-          <Title order={4} mb="sm" fw={600}>All Books</Title>
+          <Title order={4} mb="sm" fw={600}>
+            All Books
+          </Title>
           <BookGridDashboard />
         </Box>
       </Container>

@@ -1,34 +1,33 @@
-import { useNavigate } from '@tanstack/react-router'
-import { Text } from '@mantine/core'
-import { modals } from '@mantine/modals'
-import { useBookGrid } from '@local/hooks/useBookGrid'
+import type { BookIstituto } from '@local/api'
 import { BookCard } from '@local/components/BookGrid/BookCard'
+import type { EditBookFormValues } from '@local/components/BookGrid/BookEditDialog'
 import { BookGrid } from '@local/components/BookGrid/BookGrid'
 import { BookOptionsMenu } from '@local/components/BookGrid/BookOptionsMenu'
-import { openBookEditModal } from '@local/components/BookGrid/BookEditDialog'
-import type { EditBookFormValues } from '@local/components/BookGrid/BookEditDialog'
+import { openBookEditModal } from '@local/components/BookModals'
+import { useBookGrid } from '@local/hooks/useBookGrid'
+import type { BookListItem } from '@local/types/book'
+import { Text } from '@mantine/core'
+import { modals } from '@mantine/modals'
+import { useNavigate } from '@tanstack/react-router'
 import type { MouseEvent } from 'react'
 
 export function BookGridDashboard() {
   const navigate = useNavigate()
   const {
     books,
-    filteredBooks,
     maxpage,
     page,
-    limit,
     anchorEl,
     selectedBook,
     setAnchorEl,
     setSelectedBook,
     handleSearch,
     handlePageChange,
-    fetchBooks,
     editBook,
     deleteBook,
   } = useBookGrid()
 
-  function handleMenuOpen(event: MouseEvent<HTMLButtonElement>, book: any) {
+  function handleMenuOpen(event: MouseEvent<HTMLButtonElement>, book: Partial<BookListItem>) {
     event.preventDefault()
     setSelectedBook(book)
     setAnchorEl(event.currentTarget)
@@ -47,44 +46,41 @@ export function BookGridDashboard() {
   async function handleEditSubmit(values: EditBookFormValues) {
     try {
       const bookData = {
-        id: selectedBook?.id,
         titolo: values.titolo,
-        nomeAutore: values.nomeAutore ? values.nomeAutore.split(',').map(s => s.trim()) : [],
-        cognomeAutore: values.cognomeAutore ? values.cognomeAutore.split(',').map(s => s.trim()) : [],
+        nomeAutore: values.nomeAutore ? values.nomeAutore.split(',').map((s) => s.trim()) : [],
+        cognomeAutore: values.cognomeAutore
+          ? values.cognomeAutore.split(',').map((s) => s.trim())
+          : [],
         isbn: values.isbn,
-        genere: values.genere ? values.genere.split(',').map(s => s.trim()) : [],
-        quantita: values.quantita,
+        genere: values.genere ? values.genere.split(',').map((s) => s.trim()) : [],
+        quantita: Number(values.quantita),
         casaEditrice: values.casaEditrice,
-        istituto: values.istituto,
-        scaffale: values.scaffale,
         descrizione: values.descrizione,
-        copertina: values.copertina,
+        istituto: (values.istituto || undefined) as BookIstituto | undefined,
+        scaffale: values.scaffale || undefined,
       }
-      const success = await editBook(bookData)
-      if (success) {
-        await fetchBooks(page, limit, '')
-        modals.closeAll()
-      }
-    } catch (error) {
-      /* handled by the store notification */
+      if (!selectedBook?.id) return
+      await editBook({
+        bookId: selectedBook.id,
+        book: bookData,
+        file: values.copertina ?? undefined,
+      })
+      modals.closeAll()
+    } catch {
+      /* handled by the mutation notification */
     }
   }
 
   return (
     <>
       <BookGrid
-        books={books instanceof Array ? filteredBooks : books}
+        books={books}
         maxpage={maxpage}
         page={page}
         onPageChange={handlePageChange}
         onSearch={handleSearch}
         renderBookCard={(book) => (
-          <BookCard
-            key={book.id}
-            book={book}
-            showId
-            onMenuOpen={handleMenuOpen}
-          />
+          <BookCard key={book.id} book={book} showId onMenuOpen={handleMenuOpen} />
         )}
       />
 
@@ -101,8 +97,8 @@ export function BookGridDashboard() {
             centered: true,
             children: (
               <Text size="sm">
-                Sei sicuro di voler eliminare il libro &quot;{selectedBook?.titolo}&quot;?
-                Questa azione non può essere annullata.
+                Sei sicuro di voler eliminare il libro &quot;{selectedBook?.titolo}&quot;? Questa
+                azione non può essere annullata.
               </Text>
             ),
             labels: { confirm: 'Elimina', cancel: 'Annulla' },
@@ -111,7 +107,6 @@ export function BookGridDashboard() {
               handleMenuClose()
               if (selectedBook?.id) {
                 await deleteBook(selectedBook.id)
-                void fetchBooks(page, limit, '')
               }
             },
           })
