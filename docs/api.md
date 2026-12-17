@@ -1,6 +1,6 @@
-# Simple API reference
+# API reference
 
-All backend endpoints are served under `/api`.
+All backend API endpoints are served under `/api`.
 
 Example local base URL:
 
@@ -14,6 +14,8 @@ Interactive OpenAPI docs:
 http://localhost:4000/api/docs
 ```
 
+Authentication uses HTTP-only cookies set by login/refresh. Endpoints marked "authenticated" require a valid `access_token` cookie.
+
 ## Auth
 
 ### Register
@@ -22,7 +24,7 @@ http://localhost:4000/api/docs
 POST /api/auth/register
 ```
 
-JSON body:
+Returns `201`. JSON body:
 
 ```json
 {
@@ -34,6 +36,8 @@ JSON body:
   "istituto": "ITT"
 }
 ```
+
+`istituto` accepts `EXT`, `ITT`, `LAC`, `LAV`. New users get the `utente` role.
 
 ### Login
 
@@ -50,7 +54,7 @@ JSON body:
 }
 ```
 
-`login` accepts either username or email. On success, the API sets HTTP-only JWT cookies.
+`login` accepts either username or email. On success, sets HTTP-only JWT cookies and stores a refresh session.
 
 ### Refresh session
 
@@ -58,7 +62,7 @@ JSON body:
 POST /api/auth/refresh
 ```
 
-Requires a valid refresh cookie.
+Requires a valid refresh cookie. Rotates/revokes the refresh session and sets new cookies.
 
 ### Logout
 
@@ -66,27 +70,31 @@ Requires a valid refresh cookie.
 POST /api/auth/logout
 ```
 
-Clears authentication cookies.
+Revokes the refresh session and clears authentication cookies.
 
 ## Books
 
 ### List books
 
 ```http
-GET /api/books?page=1&limit=12&search=term
+GET /api/books/?page=1&limit=12&search=term
 ```
 
 Query parameters:
 
-- `page` - page number, default `1`
-- `limit` - books per page, default `12`
-- `search` - optional title/author/genre search
+- `page` — page number, default `1`
+- `limit` — books per page, default `12`
+- `search` — optional title/author/genre search
+
+The route in the contract is `/books/` (trailing slash).
 
 ### Recent books
 
 ```http
 GET /api/books/recent?limit=5
 ```
+
+`limit` is `1..50`.
 
 ### Book detail
 
@@ -97,15 +105,15 @@ GET /api/books/{book_id}
 ### Create book
 
 ```http
-POST /api/books
+POST /api/books/
 ```
 
-Requires role `3+`.
+Requires `create_book`. Returns `201` (also for an existing ISBN, which increments inventory).
 
-Uses `multipart/form-data`:
+`multipart/form-data`:
 
-- `data` - JSON string matching the create book payload
-- `thumbnail` - optional uploaded image
+- `data` — JSON string matching the create book payload
+- `thumbnail` — optional uploaded image
 
 Example `data` value:
 
@@ -124,18 +132,20 @@ Example `data` value:
 }
 ```
 
+`istituto` must be `ITT`, `LAC`, or `LAV` (`EXT` is invalid for books).
+
 ### Update book
 
 ```http
 PUT /api/books/{book_id}
 ```
 
-Requires role `3+`.
+Requires `edit_book`.
 
-Uses `multipart/form-data`:
+`multipart/form-data`:
 
-- `updatedBook` - JSON string with fields to update
-- `file` - optional replacement image
+- `updatedBook` — JSON string with fields to update
+- `file` — optional replacement image
 
 ### Delete book
 
@@ -143,7 +153,7 @@ Uses `multipart/form-data`:
 DELETE /api/books/{book_id}
 ```
 
-Requires role `3+`.
+Requires `delete_book`.
 
 ## Users
 
@@ -153,7 +163,7 @@ Requires role `3+`.
 GET /api/users/me
 ```
 
-Requires login.
+Requires authentication.
 
 ### Update current profile
 
@@ -161,7 +171,7 @@ Requires login.
 PUT /api/users/me
 ```
 
-Requires login. Supports form fields and an optional image file.
+Requires authentication. `multipart/form-data` with a `profile_update` part (JSON matching `UserProfileUpdate`: `nome`, `cognome`, `email`, `bio`, `istituto`) and an optional `file` image.
 
 ### List users
 
@@ -169,7 +179,7 @@ Requires login. Supports form fields and an optional image file.
 GET /api/users/get-users?offset=0&limit=10
 ```
 
-Requires role `3+`.
+Requires `view_users`. `limit` is `1..100`.
 
 ### Recent users
 
@@ -177,7 +187,7 @@ Requires role `3+`.
 GET /api/users/recent?limit=5
 ```
 
-Requires role `3+`.
+Requires `view_users`. `limit` is `1..100`.
 
 ### Update user
 
@@ -185,9 +195,7 @@ Requires role `3+`.
 PUT /api/users/update-user/{user_id}
 ```
 
-Requires login and role authority over the target user.
-
-JSON body:
+Requires authentication and role hierarchy: the target must be lower rank than the caller, and a new role must also be lower rank. JSON body:
 
 ```json
 {
@@ -201,14 +209,38 @@ JSON body:
 }
 ```
 
+`ruolo` is the target `roles.id`.
+
+### Delete user
+
+```http
+DELETE /api/users/{user_id}
+```
+
+Requires authentication and role hierarchy. Returns `409` if the user still has reservations (`prenotazioni`).
+
+## Roles
+
+```http
+GET /api/roles/
+```
+
+Returns all roles with their permissions. Requires `view_users`.
+
 ## Health
 
 ```http
-GET /api/health
+GET /health
 ```
 
-Returns:
+Root endpoint (not under `/api`). Returns:
 
 ```json
 { "status": "ok" }
 ```
+
+## Validation and errors
+
+- Book payload validation errors return `400`.
+- Missing/invalid auth returns `401`; permission failures return `403`.
+- Not-found resources return `404`; delete conflicts return `409`.
